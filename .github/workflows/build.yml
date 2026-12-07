@@ -1,0 +1,60 @@
+name: Build Geeps APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y apksigner zipalign
+
+      - name: Download source APK from Google Drive
+        run: |
+          pip install -q gdown
+          gdown "11dbvI6vQCO89psLvHfQ_ue6O1uIj5oOW" -O live87-blaze.apk
+          echo "Downloaded $(du -sh live87-blaze.apk | cut -f1)"
+
+      - name: Build Geeps APK
+        run: bash build.sh live87-blaze.apk
+
+      - name: Save signing keystore (back this up!)
+        uses: actions/upload-artifact@v4
+        with:
+          name: signing-keystore
+          path: .keys/
+          retention-days: 90
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: Geeps 2.32.0
+          body: |
+            **Package:** `com.GizmoGames.Geeps`
+            **Server:** https://yeeps-buddy-apk-gizeeps.onrender.com
+            **Photon Realtime:** 3a74b2c4-fc73-4864-a85c-547cc67c8817
+
+            Install via SideQuest or ADB:
+            ```
+            adb install -r Geeps-2.32.0.apk
+            ```
+          files: Geeps-2.32.0.apk
+          fail_on_unmatched_files: true
