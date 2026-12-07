@@ -1,0 +1,10 @@
+server/.env
+server/.venv/
+server/__pycache__/
+server/**/__pycache__/
+*.pyc
+.keys/
+build/
+*.apk
+*.keystore
+*.pass

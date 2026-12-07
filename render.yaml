@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: yeeps-buddy-apk-gizeeps
+    runtime: python
+    rootDir: server
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: CLIENT_PROFILE
+        value: buddy232
+      - key: DB_NAME
+        value: Yeeps232Buddy
+      - key: REQUIRED_CLIENT_VERSION
+        value: 2.32.0-buddy
+      - key: SEED_WORLD
+        value: "1"
