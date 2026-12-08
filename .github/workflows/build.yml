@@ -28,7 +28,9 @@ jobs:
       - name: Patch and sign APK
         run: |
           KS_PASS="gizeeps-signing-2024"
-          keytool -genkeypair -v -keystore gizeeps.keystore -alias gizeeps \
+          keytool -genkeypair -v \
+            -keystore gizeeps.keystore \
+            -alias gizeeps \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -dname "CN=Gizeeps, OU=Unknown, O=Unknown, L=Unknown, S=Unknown, C=US" \
             -storepass "$KS_PASS" -keypass "$KS_PASS" -noprompt
