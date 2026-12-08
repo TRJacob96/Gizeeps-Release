@@ -2731,11 +2731,11 @@ async def handle_login(body: dict) -> dict:
         data.pop("e_secretKey", None)
         # The supplied client requires encrypted credentials after parsing.
         # Re-encode per request; never reuse an earlier login's key material.
-        nonce = body.get("oculusNonce", "")
-        if isinstance(nonce, str):
-            from services.buddy_credentials import encrypt_credential
-            data["e_accessKey"] = encrypt_credential(data["accessKey"], account_id, nonce)
-            data["e_secretKey"] = encrypt_credential(data["secretKey"], account_id, nonce)
+        _nonce_raw = body.get("oculusNonce")
+        nonce = _nonce_raw if isinstance(_nonce_raw, str) else ""
+        from services.buddy_credentials import encrypt_credential
+        data["e_accessKey"] = encrypt_credential(data["accessKey"], account_id, nonce)
+        data["e_secretKey"] = encrypt_credential(data["secretKey"], account_id, nonce)
     if _sess_added:
         await accounts.update_one({"accountID": account_id}, {"$set": _sess_added})
 

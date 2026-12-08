@@ -545,7 +545,17 @@ async def catch_all(request: Request, path: str = ""):
                                                          path, body.get("_clientIP", ""))
                 if not _ok:
                     return JSONResponse(content={"data": {"success": 0, "error": "NOT_AUTHORIZED"}})
-            result = await handler(body)
+            try:
+                result = await handler(body)
+            except Exception as _handler_exc:
+                import traceback
+                print(f"[handler] EXCEPTION in {handler.__name__}: {_handler_exc}")
+                traceback.print_exc()
+                return JSONResponse(
+                    status_code=200,
+                    content={"data": {"success": 0, "error": "SERVER_ERROR",
+                                      "message": "Server error — please try again"}},
+                )
             _err = (result.get("_lambda_error") or (result.get("data") or {}).get("_lambda_error")) \
                 if isinstance(result, dict) else None
             if _err:

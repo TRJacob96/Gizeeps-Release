@@ -1,0 +1,79 @@
+name: Build & Release Gizeeps APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      gdrive_file_id:
+        description: "Google Drive file ID of the original Yeeps APK"
+        required: true
+      tag:
+        description: "Release tag (e.g. v2.32.0)"
+        required: true
+        default: "v2.32.0-gizeeps"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zipalign apksigner python3 pip
+          pip install -q gdown
+
+      - name: Download original APK from Google Drive
+        run: |
+          python3 -m gdown "https://drive.google.com/uc?id=${{ github.event.inputs.gdrive_file_id }}&confirm=t" \
+                -O original.apk
+          ls -lh original.apk
+
+      - name: Patch APK
+        run: |
+          # Generate a keystore (uses secret if provided, otherwise generates a fresh one)
+          if [ -n "${{ secrets.KEYSTORE_B64 }}" ]; then
+            echo "${{ secrets.KEYSTORE_B64 }}" | base64 -d > gizeeps.keystore
+            KS_PASS="${{ secrets.KEYSTORE_PASS }}"
+            echo "Using stored keystore"
+          else
+            KS_PASS="${{ secrets.KEYSTORE_PASS || 'gizeeps-signing-2024' }}"
+            keytool -genkeypair -v \
+              -keystore gizeeps.keystore \
+              -alias gizeeps \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Gizeeps, OU=Unknown, O=Unknown, L=Unknown, S=Unknown, C=US" \
+              -storepass "$KS_PASS" -keypass "$KS_PASS" \
+              -noprompt
+            echo "Generated fresh keystore (save KEYSTORE_B64 secret to reuse it)"
+            echo "KEYSTORE_B64=$(base64 -w0 gizeeps.keystore)" >> $GITHUB_ENV
+          fi
+
+          python3 tools/patch_gizeeps.py original.apk Gizeeps_2.32.0.apk gizeeps.keystore "$KS_PASS"
+          ls -lh Gizeeps_2.32.0.apk
+
+      - name: Show keystore (save this as KEYSTORE_B64 secret to keep consistent signing)
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "===== SAVE THIS AS KEYSTORE_B64 SECRET ====="
+          echo "$KEYSTORE_B64"
+          echo "============================================="
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag }}
+          name: "Gizeeps ${{ github.event.inputs.tag }} — Remastered APK"
+          body: |
+            Private-server Yeeps APK patched for Gizeeps.
+
+            **Install:** Sideload via SideQuest or `adb install -r Gizeeps_2.32.0.apk`
+
+            > If you already have Gizeeps installed with a different signing key, uninstall it first.
+          files: Gizeeps_2.32.0.apk
+          draft: false
+          prerelease: false
