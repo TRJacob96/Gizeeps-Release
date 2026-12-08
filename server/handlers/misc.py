@@ -10,7 +10,7 @@ Misc Lambda handlers:
 import json
 from datetime import datetime, timezone
 
-from services.db import accounts, debug_logs, globals_col
+from services.db import accounts, debug_logs, globals_col, rooms
 from services.property_defaults import default_for_property
 from services.kick import DEFAULT_KICK_REASON
 
@@ -48,8 +48,28 @@ async def handle_fetch_account_datas(body: dict) -> dict:
 
 
 async def _world_list(body: dict, which: str) -> dict:
-    """Popular / featured community-world lists: empty (community worlds are off in the kit)."""
-    return {"worlds": []}
+    """Return community worlds from the database (official rooms shown as seed content)."""
+    worlds = []
+    try:
+        async for doc in rooms.find(
+            {"$or": [{"isOfficial": 1}, {"isPublic": 1}]},
+            {"_id": 0, "roomKey": 1, "roomName": 1, "themeKey": 1,
+             "ownerAccountID": 1, "thumbnail_s3_uri": 1, "dimensions": 1,
+             "isOfficial": 1, "isCreative": 1}
+        ).limit(50):
+            worlds.append({
+                "roomKey":        doc.get("roomKey", ""),
+                "roomName":       doc.get("roomName", ""),
+                "themeKey":       doc.get("themeKey", "suburb"),
+                "ownerAccountID": doc.get("ownerAccountID", ""),
+                "thumbnail_s3_uri": doc.get("thumbnail_s3_uri", ""),
+                "isOfficial":     doc.get("isOfficial", 0),
+                "isCreative":     doc.get("isCreative", 0),
+                "playerCount":    0,
+            })
+    except Exception as e:
+        print(f"[world_list] db error: {e}")
+    return {"worlds": worlds}
 
 
 async def handle_fetch_featured_world_list(body: dict) -> dict:
