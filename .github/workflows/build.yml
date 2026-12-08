@@ -1,60 +1,44 @@
-name: Build Geeps APK
-
+name: Build & Release Gizeeps APK
 on:
   workflow_dispatch:
-
+    inputs:
+      gdrive_file_id:
+        description: "Google Drive file ID"
+        required: true
+        default: "1yZwELZYhaFykGaXKsnbZlChF_8C-B4Vv"
+      tag:
+        description: "Release tag"
+        required: true
+        default: "v2.32.0-gizeeps"
 jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-
     steps:
       - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-
-      - name: Install Android build tools
+      - name: Install tools
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -y apksigner zipalign
-
-      - name: Download source APK from Google Drive
-        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq zipalign apksigner python3 pip
           pip install -q gdown
-          gdown "11dbvI6vQCO89psLvHfQ_ue6O1uIj5oOW" -O live87-blaze.apk
-          echo "Downloaded $(du -sh live87-blaze.apk | cut -f1)"
-
-      - name: Build Geeps APK
-        run: bash build.sh live87-blaze.apk
-
-      - name: Save signing keystore (back this up!)
-        uses: actions/upload-artifact@v4
-        with:
-          name: signing-keystore
-          path: .keys/
-          retention-days: 90
-
+      - name: Download original APK
+        run: |
+          gdown "https://drive.google.com/uc?id=${{ github.event.inputs.gdrive_file_id }}" -O original.apk --fuzzy
+          ls -lh original.apk
+      - name: Patch and sign APK
+        run: |
+          KS_PASS="gizeeps-signing-2024"
+          keytool -genkeypair -v -keystore gizeeps.keystore -alias gizeeps \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Gizeeps, OU=Unknown, O=Unknown, L=Unknown, S=Unknown, C=US" \
+            -storepass "$KS_PASS" -keypass "$KS_PASS" -noprompt
+          python3 tools/patch_gizeeps.py original.apk Gizeeps_2.32.0.apk gizeeps.keystore "$KS_PASS"
+          ls -lh Gizeeps_2.32.0.apk
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: Geeps 2.32.0
-          body: |
-            **Package:** `com.GizmoGames.Geeps`
-            **Server:** https://yeeps-buddy-apk-gizeeps.onrender.com
-            **Photon Realtime:** 3a74b2c4-fc73-4864-a85c-547cc67c8817
-
-            Install via SideQuest or ADB:
-            ```
-            adb install -r Geeps-2.32.0.apk
-            ```
-          files: Geeps-2.32.0.apk
-          fail_on_unmatched_files: true
+          tag_name: ${{ github.event.inputs.tag }}
+          name: "Gizeeps ${{ github.event.inputs.tag }}"
+          body: "Private-server Yeeps APK. Sideload via SideQuest or adb."
+          files: Gizeeps_2.32.0.apk
