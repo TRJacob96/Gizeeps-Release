@@ -3,9 +3,8 @@ on:
   workflow_dispatch:
     inputs:
       gdrive_file_id:
-        description: "Google Drive file ID"
+        description: "Google Drive file ID of the original Yeeps APK"
         required: true
-        default: "1yZwELZYhaFykGaXKsnbZlChF_8C-B4Vv"
       tag:
         description: "Release tag"
         required: true
@@ -21,10 +20,10 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq zipalign apksigner python3 pip
-          pip install -q gdown
+          pip install -q "gdown>=5.2.0"
       - name: Download original APK
         run: |
-          gdown "https://drive.google.com/uc?id=${{ github.event.inputs.gdrive_file_id }}" -O original.apk --fuzzy
+          gdown --id "${{ github.event.inputs.gdrive_file_id }}" -O original.apk
           ls -lh original.apk
       - name: Patch and sign APK
         run: |
